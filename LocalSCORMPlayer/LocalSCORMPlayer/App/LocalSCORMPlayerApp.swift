@@ -1,8 +1,14 @@
 import SwiftUI
+import AppKit
 import LocalSCORMPlayerCore
 
 @main
 struct LocalSCORMPlayerApp: App {
+    init() {
+        // Ensure app appears in dock (SPM executables default to background-only)
+        NSApplication.shared.setActivationPolicy(.regular)
+    }
+
     var body: some Scene {
         WindowGroup {
             ContentView()
