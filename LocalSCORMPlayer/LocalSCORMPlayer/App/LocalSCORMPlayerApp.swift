@@ -15,8 +15,8 @@ struct LocalSCORMPlayerApp: App {
         }
         .windowStyle(.automatic)
         .commands {
-            // File menu
-            CommandGroup(replacing: .newItem) {
+            // File menu - add Open Package after the default New Window
+            CommandGroup(after: .newItem) {
                 Button("Open Package...") {
                     NotificationCenter.default.post(name: .openPackage, object: nil)
                 }
