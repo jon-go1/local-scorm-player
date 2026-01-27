@@ -87,23 +87,33 @@ public struct WelcomeView: View {
     }
 
     private func openFilePicker() {
+        print("[WelcomeView] Opening file picker")
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [UTType.zip]
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
         panel.message = "Select a SCORM package (.zip)"
 
-        if panel.runModal() == .OK, let url = panel.url {
+        let result = panel.runModal()
+        print("[WelcomeView] File picker result: \(result)")
+        if result == .OK, let url = panel.url {
+            print("[WelcomeView] Selected file: \(url.path)")
             loadPackage(from: url)
         }
     }
 
     private func handleDrop(providers: [NSItemProvider]) {
-        guard let provider = providers.first else { return }
+        print("[WelcomeView] handleDrop called with \(providers.count) providers")
+        guard let provider = providers.first else {
+            print("[WelcomeView] No provider found")
+            return
+        }
 
         provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, error in
+            print("[WelcomeView] loadItem callback - item: \(String(describing: item)), error: \(String(describing: error))")
             guard let data = item as? Data,
                   let url = URL(dataRepresentation: data, relativeTo: nil) else {
+                print("[WelcomeView] Failed to get URL from dropped item")
                 DispatchQueue.main.async {
                     errorMessage = "Could not read dropped file"
                     showError = true
@@ -111,6 +121,7 @@ public struct WelcomeView: View {
                 return
             }
 
+            print("[WelcomeView] Dropped file URL: \(url.path)")
             DispatchQueue.main.async {
                 loadPackage(from: url)
             }
@@ -118,17 +129,21 @@ public struct WelcomeView: View {
     }
 
     private func loadPackage(from url: URL) {
+        print("[WelcomeView] Loading package from: \(url.path)")
         isLoading = true
         errorMessage = nil
 
         Task {
             do {
+                print("[WelcomeView] Starting package load...")
                 let package = try await packageLoader.loadPackage(from: url)
+                print("[WelcomeView] Package loaded successfully: \(package.title)")
                 await MainActor.run {
                     loadedPackage = package
                     isLoading = false
                 }
             } catch {
+                print("[WelcomeView] Error loading package: \(error)")
                 await MainActor.run {
                     errorMessage = error.localizedDescription
                     showError = true

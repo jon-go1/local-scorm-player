@@ -54,6 +54,29 @@
     // Also expose as SCORM_API for some content that looks for this
     window.SCORM_API = window.API;
 
+    // Some content looks for the API in parent frames
+    // Set the API on parent so child frames can find it
+    if (window.parent && window.parent !== window) {
+        try {
+            if (!window.parent.API) {
+                window.parent.API = window.API;
+            }
+        } catch (e) {
+            // Cross-origin restriction, ignore
+        }
+    }
+
+    // Also set on top window if accessible
+    if (window.top && window.top !== window) {
+        try {
+            if (!window.top.API) {
+                window.top.API = window.API;
+            }
+        } catch (e) {
+            // Cross-origin restriction, ignore
+        }
+    }
+
     // Log that the API is ready
     console.log('[LocalSCORMPlayer] SCORM 1.2 API initialized');
 })();
