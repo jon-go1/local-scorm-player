@@ -18,8 +18,22 @@ public final class SCORMAPIBridge: ObservableObject {
         self.dataModel = SCORMDataModel(version: version)
     }
 
+    /// Handle an API call synchronously (must be called from main thread)
+    /// This is a non-isolated entry point for the URL scheme handler
+    public nonisolated func handleAPICallSync(method: String, parameters: [String]) -> String {
+        debugLog("[SCORMAPIBridge] handleAPICallSync called: \(method), isMain: \(Thread.isMainThread)")
+        // We must be on the main thread for this to work safely
+        assert(Thread.isMainThread, "handleAPICallSync must be called from main thread")
+        let result = MainActor.assumeIsolated {
+            self.handleAPICall(method: method, parameters: parameters)
+        }
+        debugLog("[SCORMAPIBridge] handleAPICallSync returning: \(result)")
+        return result
+    }
+
     /// Handle an API call from JavaScript
     public func handleAPICall(method: String, parameters: [String]) -> String {
+        print("[SCORMAPIBridge] handleAPICall: \(method) params: \(parameters)")
         let result: String
         var errorCode: String? = nil
 
@@ -87,6 +101,7 @@ public final class SCORMAPIBridge: ObservableObject {
             errorCode: errorCode
         )
         apiCalls.append(call)
+        print("[SCORMAPIBridge] Logged call. Total calls: \(apiCalls.count)")
 
         return result
     }

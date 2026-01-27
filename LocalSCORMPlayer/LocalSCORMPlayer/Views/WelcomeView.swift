@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 /// Welcome screen with drag-drop zone for loading SCORM packages
 public struct WelcomeView: View {
     @Binding var loadedPackage: SCORMPackage?
+    @Binding var apiBridge: SCORMAPIBridge?
     @State private var isDragOver = false
     @State private var isLoading = false
     @State private var errorMessage: String?
@@ -11,8 +12,9 @@ public struct WelcomeView: View {
 
     private let packageLoader = PackageLoader()
 
-    public init(loadedPackage: Binding<SCORMPackage?>) {
+    public init(loadedPackage: Binding<SCORMPackage?>, apiBridge: Binding<SCORMAPIBridge?>) {
         self._loadedPackage = loadedPackage
+        self._apiBridge = apiBridge
     }
 
     public var body: some View {
@@ -139,6 +141,9 @@ public struct WelcomeView: View {
                 let package = try await packageLoader.loadPackage(from: url)
                 print("[WelcomeView] Package loaded successfully: \(package.title)")
                 await MainActor.run {
+                    // Create apiBridge BEFORE setting package to ensure they're set together
+                    let bridge = SCORMAPIBridge(version: package.version)
+                    apiBridge = bridge
                     loadedPackage = package
                     isLoading = false
                 }

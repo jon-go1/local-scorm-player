@@ -12,6 +12,8 @@ public struct SCORMWebView: NSViewRepresentable {
     }
 
     public func makeNSView(context: Context) -> WKWebView {
+        debugLog("[SCORMWebView] makeNSView with apiBridge: \(ObjectIdentifier(apiBridge))")
+
         // Create configuration with custom URL scheme handler
         let config = WKWebViewConfiguration()
 
@@ -24,12 +26,15 @@ public struct SCORMWebView: NSViewRepresentable {
 
         // Inject the SCORM API script
         if let script = loadAPIScript() {
+            print("[SCORMWebView] Injecting API script (\(script.count) bytes)")
             let userScript = WKUserScript(
                 source: script,
                 injectionTime: .atDocumentStart,
                 forMainFrameOnly: false
             )
             config.userContentController.addUserScript(userScript)
+        } else {
+            print("[SCORMWebView] ERROR: No API script to inject!")
         }
 
         let webView = WKWebView(frame: .zero, configuration: config)

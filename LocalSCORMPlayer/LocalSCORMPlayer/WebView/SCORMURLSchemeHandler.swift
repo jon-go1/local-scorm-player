@@ -10,47 +10,66 @@ final class SCORMURLSchemeHandler: NSObject, WKURLSchemeHandler {
     init(apiBridge: SCORMAPIBridge) {
         self.apiBridge = apiBridge
         super.init()
+        debugLog("[SCORMURLSchemeHandler] init with apiBridge: \(ObjectIdentifier(apiBridge))")
     }
 
     func webView(_ webView: WKWebView, start urlSchemeTask: WKURLSchemeTask) {
+        debugLog("[SCORMURLSchemeHandler] >>> START webView:start called!")
+
         guard let url = urlSchemeTask.request.url else {
+            debugLog("[SCORMURLSchemeHandler] Bad URL in request")
             urlSchemeTask.didFailWithError(URLError(.badURL))
             return
         }
 
-        // Parse the URL: scorm://api/method/param1/param2/...
-        let pathComponents = url.pathComponents.filter { $0 != "/" }
+        debugLog("[SCORMURLSchemeHandler] Received request: \(url)")
 
-        guard pathComponents.count >= 2,
-              pathComponents[0] == "api" else {
-            // Invalid URL format
+        // Parse the URL: scorm://api/method/param1/param2/...
+        // Note: "api" is the host, method and params are in the path
+        let pathComponents = url.pathComponents.filter { $0 != "/" }
+        debugLog("[SCORMURLSchemeHandler] host: \(url.host ?? "nil"), pathComponents: \(pathComponents)")
+
+        guard url.host == "api", pathComponents.count >= 1 else {
+            debugLog("[SCORMURLSchemeHandler] GUARD FAILED - Invalid URL format")
             sendResponse(urlSchemeTask, body: "")
             return
         }
+        debugLog("[SCORMURLSchemeHandler] GUARD PASSED")
 
-        let method = pathComponents[1]
-        let parameters = Array(pathComponents.dropFirst(2)).map { param in
+        let method = pathComponents[0]
+        let parameters = Array(pathComponents.dropFirst(1)).map { param in
             param.removingPercentEncoding ?? param
         }
 
         // Call the bridge on the main thread
-        // Note: Since WKURLSchemeHandler methods are called on the main thread,
-        // and our bridge is MainActor-isolated, we can dispatch synchronously
         var result = ""
 
-        // Use DispatchQueue to ensure we're handling the main actor correctly
+        print("[SCORMURLSchemeHandler] Thread: \(Thread.current), isMain: \(Thread.isMainThread)")
+
+        debugLog("[SCORMURLSchemeHandler] method: \(method), isMain: \(Thread.isMainThread)")
+
+        // CRITICAL: WKURLSchemeHandler is called on a non-main thread.
+        // We need to call the MainActor-isolated bridge on main thread.
+        // Using semaphore will deadlock if main thread is busy, so we use RunLoop instead.
         if Thread.isMainThread {
-            result = MainActor.assumeIsolated {
-                apiBridge.handleAPICall(method: method, parameters: parameters)
-            }
+            debugLog("[SCORMURLSchemeHandler] On main thread, calling directly")
+            result = apiBridge.handleAPICallSync(method: method, parameters: parameters)
         } else {
-            DispatchQueue.main.sync {
-                result = MainActor.assumeIsolated {
-                    self.apiBridge.handleAPICall(method: method, parameters: parameters)
-                }
+            debugLog("[SCORMURLSchemeHandler] On background thread, dispatching to main")
+            // Use a run loop spin instead of semaphore to avoid deadlock
+            var completed = false
+            DispatchQueue.main.async {
+                result = self.apiBridge.handleAPICallSync(method: method, parameters: parameters)
+                completed = true
             }
+            // Spin wait (not ideal but avoids deadlock)
+            while !completed {
+                RunLoop.current.run(mode: .default, before: Date(timeIntervalSinceNow: 0.001))
+            }
+            debugLog("[SCORMURLSchemeHandler] Main thread call completed")
         }
 
+        debugLog("[SCORMURLSchemeHandler] Result: \(result), apiBridge.apiCalls.count: \(apiBridge.apiCalls.count)")
         sendResponse(urlSchemeTask, body: result)
     }
 

@@ -48,9 +48,11 @@ public struct APILogView: View {
 
     public init(apiBridge: SCORMAPIBridge) {
         self.apiBridge = apiBridge
+        debugLog("[APILogView] init with apiBridge: \(ObjectIdentifier(apiBridge)), calls: \(apiBridge.apiCalls.count)")
     }
 
     public var body: some View {
+        let _ = debugLog("[APILogView] body computed, calls: \(apiBridge.apiCalls.count), filtered: \(filteredCalls.count)")
         VStack(spacing: 0) {
             // Toolbar
             HStack {

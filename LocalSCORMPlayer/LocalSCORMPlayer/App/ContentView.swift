@@ -22,16 +22,10 @@ struct ContentView: View {
                             .frame(minWidth: 280, maxWidth: 400)
                     }
                 }
+                .id(package.id) // Force recreation when package changes
             } else {
                 // Welcome view
-                WelcomeView(loadedPackage: $loadedPackage)
-            }
-        }
-        .onChange(of: loadedPackage) { newValue in
-            if let package = newValue {
-                apiBridge = SCORMAPIBridge(version: package.version)
-            } else {
-                apiBridge = nil
+                WelcomeView(loadedPackage: $loadedPackage, apiBridge: $apiBridge)
             }
         }
         .toolbar {
