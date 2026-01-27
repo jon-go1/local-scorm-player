@@ -51,6 +51,7 @@ public struct StateTreeView: View {
 
     private var filteredGroups: [DataGroup] {
         let sortedData = apiBridge.sortedData
+        let modificationTimes = apiBridge.modificationTimes
         var groups: [String: [DataElement]] = [:]
 
         for (key, value) in sortedData {
@@ -71,12 +72,43 @@ public struct StateTreeView: View {
                 groupName = components[0]
             }
 
-            let element = DataElement(key: key, value: value)
+            let element = DataElement(key: key, value: value, modifiedAt: modificationTimes[key])
             groups[groupName, default: []].append(element)
         }
 
-        return groups.map { DataGroup(name: $0.key, elements: $0.value.sorted { $0.key < $1.key }) }
-            .sorted { $0.name < $1.name }
+        // Sort elements within groups by modification time (most recent first), then alphabetically
+        let sortedGroups = groups.map { groupName, elements in
+            let sortedElements = elements.sorted { a, b in
+                // Elements with modification times come first, sorted by most recent
+                switch (a.modifiedAt, b.modifiedAt) {
+                case let (aTime?, bTime?):
+                    return aTime > bTime  // Most recent first
+                case (nil, _?):
+                    return false  // Elements without modification time go last
+                case (_?, nil):
+                    return true   // Elements with modification time come first
+                case (nil, nil):
+                    return a.key < b.key  // Alphabetical fallback
+                }
+            }
+            return DataGroup(name: groupName, elements: sortedElements)
+        }
+
+        // Sort groups by most recent modification time of any element
+        return sortedGroups.sorted { a, b in
+            let aMaxTime = a.elements.compactMap { $0.modifiedAt }.max()
+            let bMaxTime = b.elements.compactMap { $0.modifiedAt }.max()
+            switch (aMaxTime, bMaxTime) {
+            case let (aTime?, bTime?):
+                return aTime > bTime  // Most recent first
+            case (nil, _?):
+                return false
+            case (_?, nil):
+                return true
+            case (nil, nil):
+                return a.name < b.name  // Alphabetical fallback
+            }
+        }
     }
 
     private func toggleGroup(_ name: String) {
@@ -92,6 +124,7 @@ struct DataElement: Identifiable {
     let id = UUID()
     let key: String
     let value: String
+    let modifiedAt: Date?
 }
 
 struct DataGroup: Identifiable {

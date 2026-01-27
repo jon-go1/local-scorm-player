@@ -139,8 +139,13 @@ public final class SCORMAPIBridge: ObservableObject {
         apiCalls.removeAll()
     }
 
-    /// Get the current CMI data as a sorted array of key-value pairs
+    /// Get the current CMI data as a sorted array of key-value pairs (alphabetical)
     public var sortedData: [(key: String, value: String)] {
         dataModel.data.sorted { $0.key < $1.key }.map { ($0.key, $0.value) }
+    }
+
+    /// Get modification times for all data elements
+    public var modificationTimes: [String: Date] {
+        dataModel.modificationTimes
     }
 }

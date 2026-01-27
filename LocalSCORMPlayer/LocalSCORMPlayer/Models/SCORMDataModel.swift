@@ -7,6 +7,9 @@ public final class SCORMDataModel: ObservableObject {
     /// All CMI data elements stored as key-value pairs
     @Published public private(set) var data: [String: String] = [:]
 
+    /// Timestamps for when each element was last modified
+    @Published public private(set) var modificationTimes: [String: Date] = [:]
+
     /// The SCORM version determines which elements are valid
     public let version: SCORMVersion
 
@@ -173,6 +176,7 @@ public final class SCORMDataModel: ObservableObject {
         }
 
         data[element] = value
+        modificationTimes[element] = Date()
         lastError = .noError
         return (true, lastError)
     }
