@@ -10,6 +10,13 @@ public struct StateTreeView: View {
         self.apiBridge = apiBridge
     }
 
+    /// The language preference key for the current SCORM version
+    private var languageKey: String {
+        apiBridge.version == .scorm12
+            ? "cmi.student_preference.language"
+            : "cmi.learner_preference.language"
+    }
+
     public var body: some View {
         VStack(spacing: 0) {
             // Search bar
@@ -40,7 +47,11 @@ public struct StateTreeView: View {
                         GroupRow(
                             group: group,
                             isExpanded: expandedGroups.contains(group.name),
-                            onToggle: { toggleGroup(group.name) }
+                            onToggle: { toggleGroup(group.name) },
+                            editableKey: languageKey,
+                            onEdit: { key, value in
+                                apiBridge.setUserOverride(key, value: value)
+                            }
                         )
                     }
                 }
@@ -137,6 +148,8 @@ struct GroupRow: View {
     let group: DataGroup
     let isExpanded: Bool
     let onToggle: () -> Void
+    let editableKey: String
+    let onEdit: (String, String) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -167,7 +180,16 @@ struct GroupRow: View {
             // Elements
             if isExpanded {
                 ForEach(group.elements) { element in
-                    ElementRow(element: element)
+                    if element.key == editableKey {
+                        EditableElementRow(
+                            element: element,
+                            onSave: { newValue in
+                                onEdit(element.key, newValue)
+                            }
+                        )
+                    } else {
+                        ElementRow(element: element)
+                    }
                 }
             }
         }
@@ -199,5 +221,78 @@ struct ElementRow: View {
         .padding(.leading, 20)
         .padding(.vertical, 4)
         .background(Color(nsColor: .controlBackgroundColor).opacity(0.5))
+    }
+}
+
+/// An element row that supports inline editing
+struct EditableElementRow: View {
+    let element: DataElement
+    let onSave: (String) -> Void
+
+    @State private var isEditing = false
+    @State private var editValue = ""
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 8) {
+            // Key
+            Text(element.key)
+                .font(.system(.caption, design: .monospaced))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+
+            Spacer()
+
+            if isEditing {
+                // Edit mode
+                TextField("Language code", text: $editValue)
+                    .font(.system(.caption, design: .monospaced))
+                    .textFieldStyle(.roundedBorder)
+                    .frame(maxWidth: 80)
+                    .onSubmit { save() }
+
+                Button {
+                    save()
+                } label: {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    isEditing = false
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+            } else {
+                // Display mode
+                Text(element.value.isEmpty ? "(empty)" : element.value)
+                    .font(.system(.caption, design: .monospaced))
+                    .foregroundStyle(element.value.isEmpty ? .tertiary : .primary)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.trailing)
+
+                Button {
+                    editValue = element.value
+                    isEditing = true
+                } label: {
+                    Image(systemName: "pencil")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.leading, 20)
+        .padding(.vertical, 4)
+        .background(Color(nsColor: .controlBackgroundColor).opacity(0.5))
+    }
+
+    private func save() {
+        onSave(editValue)
+        isEditing = false
     }
 }

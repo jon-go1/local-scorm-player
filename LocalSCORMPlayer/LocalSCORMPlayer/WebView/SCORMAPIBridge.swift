@@ -10,6 +10,12 @@ public final class SCORMAPIBridge: ObservableObject {
     /// Log of all API calls
     @Published public private(set) var apiCalls: [APICall] = []
 
+    /// User-edited values that persist across reloads
+    @Published public var userOverrides: [String: String] = [:]
+
+    /// Counter to trigger WebView recreation on reload
+    @Published public var reloadCounter: Int = 0
+
     /// Current SCORM version
     public let version: SCORMVersion
 
@@ -128,6 +134,12 @@ public final class SCORMAPIBridge: ObservableObject {
         }
     }
 
+    /// Set a user override that persists across reloads
+    public func setUserOverride(_ element: String, value: String) {
+        userOverrides[element] = value
+        dataModel.setValueFromUI(element, value: value)
+    }
+
     /// Clear the API call log
     public func clearLog() {
         apiCalls.removeAll()
@@ -137,6 +149,16 @@ public final class SCORMAPIBridge: ObservableObject {
     public func reset() {
         dataModel.reset()
         apiCalls.removeAll()
+        // Re-apply user overrides after reset
+        for (element, value) in userOverrides {
+            dataModel.setValueFromUI(element, value: value)
+        }
+    }
+
+    /// Reload the SCORM package with a fresh session
+    public func reloadPackage() {
+        reset()
+        reloadCounter += 1
     }
 
     /// Get the current CMI data as a sorted array of key-value pairs (alphabetical)
