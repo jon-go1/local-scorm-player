@@ -52,7 +52,14 @@ public final class PackageLoader {
         do {
             try fileManager.unzipItem(at: zipURL, to: extractionURL)
         } catch {
-            throw LoaderError.extractionFailed(error.localizedDescription)
+            // ZIPFoundation failed — fall back to system unzip
+        }
+
+        // If ZIPFoundation didn't produce an extraction directory (e.g. ZIP has
+        // extra bytes at the beginning), fall back to /usr/bin/unzip which
+        // handles these edge cases.
+        if !fileManager.fileExists(atPath: extractionURL.path) {
+            try extractWithSystemUnzip(from: zipURL, to: extractionURL)
         }
 
         // Find the manifest file (might be in root or in a subdirectory)
@@ -83,6 +90,29 @@ public final class PackageLoader {
             title: manifestInfo.title,
             organizationId: manifestInfo.organizationId
         )
+    }
+
+    /// Fall back to /usr/bin/unzip for ZIP files that ZIPFoundation can't handle
+    private func extractWithSystemUnzip(from zipURL: URL, to destinationURL: URL) throws {
+        try fileManager.createDirectory(at: destinationURL, withIntermediateDirectories: true)
+
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/unzip")
+        process.arguments = ["-o", "-q", zipURL.path, "-d", destinationURL.path]
+
+        let errorPipe = Pipe()
+        process.standardError = errorPipe
+        process.standardOutput = FileHandle.nullDevice
+
+        try process.run()
+        process.waitUntilExit()
+
+        // unzip returns 0 on success, 1 on warnings (like extra bytes) — both are OK
+        guard process.terminationStatus <= 1 else {
+            let errorData = errorPipe.fileHandleForReading.readDataToEndOfFile()
+            let errorMessage = String(data: errorData, encoding: .utf8) ?? "Unknown error"
+            throw LoaderError.extractionFailed(errorMessage)
+        }
     }
 
     /// Find imsmanifest.xml in the extraction directory
