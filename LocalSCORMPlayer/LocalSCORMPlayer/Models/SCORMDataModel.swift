@@ -49,6 +49,10 @@ public final class SCORMDataModel: ObservableObject {
             data["cmi.launch_data"] = ""
             data["cmi.comments"] = ""
             data["cmi.comments_from_lms"] = ""
+            data["cmi.student_preference.audio"] = ""
+            data["cmi.student_preference.language"] = ""
+            data["cmi.student_preference.speed"] = ""
+            data["cmi.student_preference.text"] = ""
 
         case .scorm2004:
             // SCORM 2004 defaults
@@ -212,9 +216,16 @@ public final class SCORMDataModel: ObservableObject {
         return SCORMError.diagnostic(for: code, version: version)
     }
 
+    /// Set a value directly from the UI, bypassing session state checks
+    public func setValueFromUI(_ element: String, value: String) {
+        data[element] = value
+        modificationTimes[element] = Date()
+    }
+
     /// Reset the data model for a new session
     public func reset() {
         data.removeAll()
+        modificationTimes.removeAll()
         isInitialized = false
         isTerminated = false
         lastError = .noError

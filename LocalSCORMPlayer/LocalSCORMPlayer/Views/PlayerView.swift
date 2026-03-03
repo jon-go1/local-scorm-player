@@ -28,6 +28,16 @@ public struct PlayerView: View {
 
                 // Session status indicator
                 SessionStatusView(dataModel: apiBridge.dataModel)
+
+                // Reload button
+                Button {
+                    apiBridge.reloadPackage()
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.caption)
+                }
+                .buttonStyle(.plain)
+                .help("Reload SCORM package")
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
@@ -37,6 +47,7 @@ public struct PlayerView: View {
 
             // WebView with SCORM content
             SCORMWebView(package: package, apiBridge: apiBridge)
+                .id(apiBridge.reloadCounter)
         }
     }
 }
